@@ -120,3 +120,4 @@ export const deleteProduct = async (
 
   return reply.status(204).send();
 };
+
