@@ -6,7 +6,8 @@
   "scripts": {
     "test": "jest",
     "start:dev": "ts-node-dev --respawn src/server.ts",
-    "start:prod": "tsc && node dist/server.js"
+    "start:prod": "tsc && node dist/server.js",
+    "start:multi": "cross-env CLUSTER_MODE=true ts-node-dev --respawn src/start-cluster.ts"
   },
   "repository": {
     "type": "git",
@@ -28,6 +29,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^25.5.0",
     "@types/supertest": "^7.2.0",
+    "cross-env": "^10.1.0",
     "jest": "^30.3.0",
     "supertest": "^7.2.2",
     "ts-jest": "^29.4.6",

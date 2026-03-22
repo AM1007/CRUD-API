@@ -1,10 +1,17 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { db, Product } from '../db/index';
+import { dbRequest } from '../cluster/worker';
+
+const isCluster = process.env.CLUSTER_MODE === 'true';
 
 export const getAll = async (
   request: FastifyRequest,
   reply: FastifyReply
 ) => {
+  if (isCluster) {
+    const products = await dbRequest('GET_ALL');
+    return reply.status(200).send(products);
+  }
   return reply.status(200).send(db);
 };
 
@@ -19,6 +26,14 @@ export const getById = async (
 
   if (!UUID_REGEX.test(id)) {
     return reply.status(400).send({ message: 'Invalid product id, must be a UUID' });
+  }
+
+  if (isCluster) {
+    const product = await dbRequest('GET_BY_ID', { id });
+    if (!product) {
+      return reply.status(404).send({ message: 'Product not found' });
+    }
+    return reply.status(200).send(product);
   }
 
   const product = db.find((p) => p.id === id);
@@ -53,8 +68,12 @@ export const create = async (
     inStock,
   };
 
-  db.push(product);
+  if (isCluster) {
+    const created = await dbRequest('CREATE', { product });
+    return reply.status(201).send(created);
+  }
 
+  db.push(product);
   return reply.status(201).send(product);
 };
 
@@ -68,6 +87,14 @@ export const update = async (
     return reply.status(400).send({ message: 'Invalid product id, must be a UUID' });
   }
 
+  if (isCluster) {
+    const updated = await dbRequest('UPDATE', { id, data: request.body });
+    if (!updated) {
+      return reply.status(404).send({ message: 'Product not found' });
+    }
+    return reply.status(200).send(updated);
+  }
+
   const index = db.findIndex((p) => p.id === id);
 
   if (index === -1) {
@@ -75,29 +102,7 @@ export const update = async (
   }
 
   db[index] = { ...db[index], ...request.body };
-
   return reply.status(200).send(db[index]);
-};
-
-export const remove = async (
-  request: FastifyRequest<{ Params: { id: string } }>,
-  reply: FastifyReply
-) => {
-  const { id } = request.params;
-
-  if (!UUID_REGEX.test(id)) {
-    return reply.status(400).send({ message: 'Invalid product id, must be a UUID' });
-  }
-
-  const index = db.findIndex((p) => p.id === id);
-
-  if (index === -1) {
-    return reply.status(404).send({ message: 'Product not found' });
-  }
-
-  db.splice(index, 1);
-
-  return reply.status(204).send();
 };
 
 export const deleteProduct = async (
@@ -110,6 +115,14 @@ export const deleteProduct = async (
     return reply.status(400).send({ message: 'Invalid product id, must be a UUID' });
   }
 
+  if (isCluster) {
+    const deleted = await dbRequest('DELETE', { id });
+    if (!deleted) {
+      return reply.status(404).send({ message: 'Product not found' });
+    }
+    return reply.status(204).send();
+  }
+
   const index = db.findIndex((p) => p.id === id);
 
   if (index === -1) {
@@ -117,7 +130,6 @@ export const deleteProduct = async (
   }
 
   db.splice(index, 1);
-
   return reply.status(204).send();
 };
 
